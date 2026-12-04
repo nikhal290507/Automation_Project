@@ -1,79 +1,16 @@
-import { useState } from 'react';
-import { Trash2, Zap, Timer, CalendarDays, CheckSquare, Plug, Settings as SettingsIcon, Activity as ActivityIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Activity, CalendarDays, CheckSquare, Clock3, Link2, Trash2, Workflow } from 'lucide-react';
+import { Badge, Card, EmptyState } from '../components/Common';
 import { useApp } from '../store/AppContext';
-import { Card, EmptyState } from '../components/Common';
-import ConfirmDialog from '../components/ConfirmDialog';
-import type { ActivityLog } from '../types';
 
-const iconFor: Record<ActivityLog['type'], typeof Zap> = {
-  automation: Zap, focus: Timer, calendar: CalendarDays, task: CheckSquare, connection: Plug, system: SettingsIcon,
-};
-const colorFor: Record<ActivityLog['type'], string> = {
-  automation: 'text-amber-500 bg-amber-50 dark:bg-amber-500/10',
-  focus: 'text-brand-500 bg-brand-50 dark:bg-brand-500/10',
-  calendar: 'text-sky-500 bg-sky-50 dark:bg-sky-500/10',
-  task: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-500/10',
-  connection: 'text-purple-500 bg-purple-50 dark:bg-purple-500/10',
-  system: 'text-slate-500 bg-slate-100 dark:bg-slate-700',
-};
+const icons = { system: Activity, connection: Link2, automation: Workflow, calendar: CalendarDays, task: CheckSquare, focus: Clock3 };
+const tones = { system: 'slate', connection: 'blue', automation: 'purple', calendar: 'amber', task: 'green', focus: 'brand' } as const;
 
 export default function ActivityPage() {
-  const { activity, clearActivity, pushToast } = useApp();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  function handleClear() {
-    clearActivity();
-    pushToast('Activity log cleared');
-    setConfirmOpen(false);
-  }
-
-  return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Activity</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">A log of everything AutoFlow has done automatically.</p>
-        </div>
-        {activity.length > 0 && (
-          <button onClick={() => setConfirmOpen(true)} className="inline-flex items-center gap-1.5 text-sm font-medium px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-            <Trash2 size={14} /> Clear Activity
-          </button>
-        )}
-      </div>
-
-      <Card>
-        {activity.length === 0 ? (
-          <EmptyState icon={<ActivityIcon size={20} />} title="No activity yet" description="Actions from automations, focus mode, and more will show up here." />
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-700">
-            {activity.map((a) => {
-              const Icon = iconFor[a.type];
-              return (
-                <div key={a.id} className="flex items-center gap-3 px-4 py-3.5">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${colorFor[a.type]}`}>
-                    <Icon size={15} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-slate-700 dark:text-slate-200">{a.message}</p>
-                  </div>
-                  <p className="text-xs text-slate-400 shrink-0">
-                    {new Date(a.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Clear all activity?"
-        description="This will permanently remove your entire activity log."
-        confirmLabel="Clear"
-        onConfirm={handleClear}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </div>
-  );
+  const { activity, clearActivity } = useApp();
+  const [type, setType] = useState('all');
+  const visible = useMemo(() => activity.filter((item) => type === 'all' || item.type === type), [activity, type]);
+  return <div className="space-y-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-bold text-slate-900 dark:text-white">Activity</h2><p className="mt-1 text-sm text-slate-500">A record of what’s happened in your workspace.</p></div><button type="button" onClick={clearActivity} disabled={!activity.length} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><Trash2 size={15} />Clear activity</button></div>
+    <Card className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-700"><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Recent events</p><label className="text-xs text-slate-500">Filter <select aria-label="Filter activity" value={type} onChange={(event) => setType(event.target.value)} className="ml-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"><option value="all">All activity</option><option value="automation">Automations</option><option value="calendar">Calendar</option><option value="task">Tasks</option><option value="focus">Focus</option><option value="connection">Connections</option><option value="system">System</option></select></label></div>{visible.length ? <div className="divide-y divide-slate-100 dark:divide-slate-700">{visible.map((item) => { const Icon = icons[item.type]; return <div key={item.id} className="flex items-start gap-3 p-4"><span className="rounded-lg bg-slate-50 p-2 text-slate-500 dark:bg-slate-800"><Icon size={17} /></span><div className="min-w-0 flex-1"><p className="text-sm text-slate-800 dark:text-slate-100">{item.message}</p><p className="mt-1 text-xs text-slate-400">{new Date(item.timestamp).toLocaleString()}</p></div><Badge tone={tones[item.type]}>{item.type}</Badge></div>; })}</div> : <EmptyState title="No activity to show" description="Actions you take will appear here." />}</Card>
+  </div>;
 }

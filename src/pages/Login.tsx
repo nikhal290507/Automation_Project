@@ -9,13 +9,17 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  // True once this form has been submitted. Prevents the "already logged in"
+  // redirect below from sending a fresh sign-in to /dashboard instead of /role.
+  const [justSignedIn, setJustSignedIn] = useState(false);
 
-  if (user?.loggedIn) return <Navigate to="/dashboard" replace />;
+  if (user?.loggedIn && !justSignedIn) return <Navigate to="/dashboard" replace />;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setTimeout(() => {
+      setJustSignedIn(true);
       login(email.trim() || 'demo@autoflow.app');
       setLoading(false);
       navigate('/role');

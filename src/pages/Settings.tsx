@@ -1,155 +1,18 @@
 import { useState } from 'react';
+import { Bell, Moon, RotateCcw, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Sun, Moon, LogOut, RotateCcw, Mail, CalendarDays, Send, MessageCircle, Check, GraduationCap, Briefcase,
-} from 'lucide-react';
-import { useApp } from '../store/AppContext';
 import { Card } from '../components/Common';
-import ConfirmDialog from '../components/ConfirmDialog';
-import type { AppId, Role } from '../types';
-
-const appMeta: Record<AppId, { icon: typeof Mail; name: string }> = {
-  gmail: { icon: Mail, name: 'Gmail' },
-  gcal: { icon: CalendarDays, name: 'Google Calendar' },
-  telegram: { icon: Send, name: 'Telegram' },
-  whatsapp: { icon: MessageCircle, name: 'WhatsApp' },
-};
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void }) {
-  return (
-    <button
-      onClick={onChange}
-      className={`w-10 h-5.5 rounded-full transition-colors relative shrink-0 ${checked ? 'bg-brand-600' : 'bg-slate-200 dark:bg-slate-600'}`}
-      style={{ height: 22 }}
-    >
-      <span className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} style={{ width: 18, height: 18 }} />
-    </button>
-  );
-}
+import { useApp } from '../store/AppContext';
 
 export default function Settings() {
-  const { user, setRole, connections, toggleConnection, theme, toggleTheme, notificationPrefs, updateNotificationPrefs, resetDemoData, logout, pushToast } = useApp();
-  const navigate = useNavigate();
+  const { user, setRole, theme, toggleTheme, connections, toggleConnection, notificationPrefs, updateNotificationPrefs, resetDemoData } = useApp();
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
-
-  return (
-    <div className="space-y-5 animate-fade-in max-w-3xl">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Settings</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage your profile, connections, and preferences.</p>
-      </div>
-
-      <Card className="p-5">
-        <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-4">Profile</h3>
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full flex items-center justify-center text-white text-lg font-semibold" style={{ backgroundColor: user?.avatarColor }}>
-            {(user?.name || 'D U').split(' ').map((p) => p[0]).slice(0, 2).join('')}
-          </div>
-          <div>
-            <p className="font-medium text-slate-900 dark:text-white">{user?.name}</p>
-            <p className="text-sm text-slate-400">{user?.email}</p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-5">
-        <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-4">Role</h3>
-        <div className="grid grid-cols-2 gap-3">
-          {[{ role: 'student' as Role, icon: GraduationCap, label: 'Student' }, { role: 'professional' as Role, icon: Briefcase, label: 'Professional' }].map(({ role, icon: Icon, label }) => (
-            <button
-              key={role}
-              onClick={() => setRole(role)}
-              className={`flex items-center gap-2.5 p-3 rounded-xl border text-sm font-medium transition-colors ${
-                user?.role === role ? 'border-brand-400 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:border-brand-500/40 dark:text-brand-300' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-              }`}
-            >
-              <Icon size={16} /> {label} {user?.role === role && <Check size={14} className="ml-auto" />}
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <Card className="p-5">
-        <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-4">Connected Apps</h3>
-        <div className="space-y-2.5">
-          {connections.map((c) => {
-            const meta = appMeta[c.id];
-            const Icon = meta.icon;
-            return (
-              <div key={c.id} className="flex items-center gap-3 py-1.5">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 shrink-0">
-                  <Icon size={16} />
-                </div>
-                <span className="text-sm text-slate-700 dark:text-slate-200 flex-1">{meta.name}</span>
-                <button
-                  onClick={() => { toggleConnection(c.id); pushToast(c.connected ? `Disconnected ${meta.name}` : `Connected ${meta.name} (Simulated)`); }}
-                  className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors ${c.connected ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
-                >
-                  {c.connected ? 'Connected' : 'Connect'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      <Card className="p-5">
-        <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-4">Notification Preferences</h3>
-        <div className="space-y-3.5">
-          {([
-            ['emailAlerts', 'Email alerts'],
-            ['meetingReminders', 'Meeting reminders'],
-            ['automationAlerts', 'Automation alerts'],
-            ['focusModeMutes', 'Mute notifications during Focus Mode'],
-          ] as const).map(([key, label]) => (
-            <div key={key} className="flex items-center justify-between">
-              <span className="text-sm text-slate-600 dark:text-slate-300">{label}</span>
-              <Toggle checked={notificationPrefs[key]} onChange={() => updateNotificationPrefs({ [key]: !notificationPrefs[key] })} />
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card className="p-5">
-        <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-4">Appearance</h3>
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-slate-600 dark:text-slate-300">Theme</span>
-          <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
-            {theme === 'light' ? <><Moon size={14} /> Switch to Dark</> : <><Sun size={14} /> Switch to Light</>}
-          </button>
-        </div>
-      </Card>
-
-      <Card className="p-5 border-rose-100 dark:border-rose-500/20">
-        <h3 className="font-semibold text-rose-600 dark:text-rose-400 text-sm mb-4">Danger Zone</h3>
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <button onClick={() => setConfirmReset(true)} className="inline-flex items-center justify-center gap-2 text-sm font-medium px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
-            <RotateCcw size={14} /> Reset Demo Data
-          </button>
-          <button onClick={() => setConfirmLogout(true)} className="inline-flex items-center justify-center gap-2 text-sm font-medium px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
-            <LogOut size={14} /> Log Out
-          </button>
-        </div>
-      </Card>
-
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset all demo data?"
-        description="This will erase every email, task, event, and automation, restoring the original demo dataset."
-        confirmLabel="Reset"
-        onConfirm={resetDemoData}
-        onCancel={() => setConfirmReset(false)}
-      />
-      <ConfirmDialog
-        open={confirmLogout}
-        title="Log out of AutoFlow?"
-        description="You can sign back in anytime — your data stays saved in this browser."
-        confirmLabel="Log Out"
-        danger={false}
-        onConfirm={() => { logout(); navigate('/'); }}
-        onCancel={() => setConfirmLogout(false)}
-      />
-    </div>
-  );
+  const navigate = useNavigate();
+  return <div className="space-y-5"><div><h2 className="text-2xl font-bold text-slate-900 dark:text-white">Settings</h2><p className="mt-1 text-sm text-slate-500">Make your workspace feel like yours.</p></div>
+    <Card className="p-5"><h3 className="font-semibold text-slate-900 dark:text-white">Profile</h3><div className="mt-4 flex items-center gap-4"><span className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-semibold text-white" style={{ backgroundColor: user?.avatarColor || '#6366f1' }}>{user?.name?.charAt(0).toUpperCase()}</span><div><p className="font-medium text-slate-800 dark:text-slate-100">{user?.name}</p><p className="text-sm text-slate-500">{user?.email}</p></div></div><label className="mt-5 block max-w-xs text-sm font-medium text-slate-700 dark:text-slate-200">Workspace role<select value={user?.role || 'student'} onChange={(event) => setRole(event.target.value as 'student' | 'professional')} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900 dark:text-white"><option value="student">Student</option><option value="professional">Professional</option></select></label></Card>
+    <Card className="divide-y divide-slate-100 dark:divide-slate-700"><div className="flex items-center gap-3 p-5"><span className="rounded-lg bg-brand-50 p-2 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</span><div className="flex-1"><p className="font-medium text-slate-800 dark:text-slate-100">Appearance</p><p className="text-sm text-slate-500">Choose a light or dark workspace.</p></div><button type="button" onClick={toggleTheme} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200">Use {theme === 'light' ? 'dark' : 'light'} theme</button></div>
+      <div className="p-5"><h3 className="font-semibold text-slate-900 dark:text-white">Notifications</h3><p className="mt-1 text-sm text-slate-500">Choose which in-app reminders you see.</p><div className="mt-3 space-y-1">{([{ key: 'emailUpdates', label: 'Inbox updates', description: 'Show updates for email actions.' }, { key: 'focusReminders', label: 'Focus reminders', description: 'Remind me when a focus session ends.' }, { key: 'automationUpdates', label: 'Automation updates', description: 'Show a summary after rules run.' }] as const).map(({ key, label, description }) => <label key={key} className="flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"><Bell size={17} className="text-slate-400" /><span className="flex-1"><span className="block text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span><span className="text-xs text-slate-500">{description}</span></span><input type="checkbox" checked={notificationPrefs[key]} onChange={(event) => updateNotificationPrefs({ [key]: event.target.checked })} className="h-4 w-4 accent-brand-600" /></label>)}</div></div></Card>
+    <Card className="p-5"><h3 className="font-semibold text-slate-900 dark:text-white">Connected apps</h3><p className="mt-1 text-sm text-slate-500">Demo connection states saved in this browser.</p><div className="mt-3 divide-y divide-slate-100 dark:divide-slate-700">{connections.map((connection) => <div key={connection.id} className="flex items-center gap-3 py-3"><span className="flex-1"><span className="block text-sm font-medium text-slate-800 dark:text-slate-100">{connection.name}</span><span className="text-xs text-slate-500">{connection.connected ? 'Connected' : 'Not connected'}</span></span><button type="button" onClick={() => toggleConnection(connection.id)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300">{connection.connected ? 'Disconnect' : 'Connect'}</button></div>)}</div></Card>
+    <Card className="border-rose-200 p-5 dark:border-rose-900"><h3 className="font-semibold text-slate-900 dark:text-white">Reset demo data</h3><p className="mt-1 text-sm text-slate-500">Clear your local demo profile, messages, tasks, and settings.</p>{confirmReset ? <div className="mt-4 flex flex-wrap items-center gap-3"><p className="text-sm font-medium text-rose-700 dark:text-rose-300">This clears AutoFlow data saved in this browser.</p><button type="button" onClick={() => { resetDemoData(); navigate('/'); }} className="flex items-center gap-2 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700"><RotateCcw size={15} />Confirm reset</button><button type="button" onClick={() => setConfirmReset(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">Cancel</button></div> : <button type="button" onClick={() => setConfirmReset(true)} className="mt-4 rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-500/10">Reset demo data</button>}</Card>
+  </div>;
 }

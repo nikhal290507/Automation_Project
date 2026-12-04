@@ -1,6 +1,7 @@
 export type Role = 'student' | 'professional';
-
 export type Theme = 'light' | 'dark';
+export type EmailCategory = 'College' | 'Work' | 'Meetings' | 'Promotions' | 'Spam' | 'Personal' | string;
+export type AppId = 'gmail' | 'calendar' | 'telegram' | 'whatsapp';
 
 export interface User {
   name: string;
@@ -9,15 +10,6 @@ export interface User {
   avatarColor: string;
   loggedIn: boolean;
 }
-
-export type EmailCategory =
-  | 'Important'
-  | 'Work'
-  | 'College'
-  | 'Meetings'
-  | 'Promotions'
-  | 'Spam'
-  | 'Other';
 
 export interface Email {
   id: string;
@@ -31,33 +23,31 @@ export interface Email {
   spam: boolean;
   archived: boolean;
   read: boolean;
-  timestamp: string; // ISO
+  timestamp: string;
 }
-
-export type EventCategory = 'Meeting' | 'Class' | 'Personal' | 'Deadline' | 'Other';
 
 export interface CalendarEvent {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD
-  startTime: string; // HH:mm
-  endTime: string; // HH:mm
-  category: EventCategory;
-  notes?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  category: string;
+  description?: string;
 }
 
-export type ConditionType = 'senderContains' | 'subjectContains' | 'category' | 'keywordContains';
-export type ActionType = 'markImportant' | 'moveToCategory' | 'markSpam' | 'archive' | 'createTask';
+export type AutomationCondition =
+  | { type: 'senderContains'; value: string }
+  | { type: 'subjectContains'; value: string }
+  | { type: 'category'; value: string }
+  | { type: 'keywordContains'; value: string };
 
-export interface AutomationCondition {
-  type: ConditionType;
-  value: string; // for category, one of EmailCategory
-}
-
-export interface AutomationAction {
-  type: ActionType;
-  value?: string; // category name for moveToCategory, task title for createTask
-}
+export type AutomationAction =
+  | { type: 'markImportant' }
+  | { type: 'markSpam' }
+  | { type: 'archive' }
+  | { type: 'moveToCategory'; value?: string }
+  | { type: 'createTask'; value?: string };
 
 export interface Automation {
   id: string;
@@ -73,7 +63,7 @@ export interface Task {
   id: string;
   title: string;
   priority: 'Low' | 'Medium' | 'High';
-  dueDate: string; // YYYY-MM-DD
+  dueDate?: string;
   completed: boolean;
   createdAt: string;
 }
@@ -81,15 +71,14 @@ export interface Task {
 export interface ActivityLog {
   id: string;
   message: string;
-  timestamp: string; // ISO
-  type: 'automation' | 'focus' | 'calendar' | 'task' | 'connection' | 'system';
+  timestamp: string;
+  type: 'system' | 'connection' | 'automation' | 'calendar' | 'task' | 'focus';
 }
-
-export type AppId = 'gmail' | 'gcal' | 'telegram' | 'whatsapp';
 
 export interface AppConnection {
   id: AppId;
   name: string;
+  description: string;
   connected: boolean;
   connectedAt?: string;
 }
@@ -97,16 +86,13 @@ export interface AppConnection {
 export interface FocusSession {
   id: string;
   title: string;
-  startTime: string; // ISO
-  endTime: string; // ISO
-  linkedEventId?: string;
-  active: boolean;
+  durationMinutes: number;
   createdAt: string;
+  active: boolean;
 }
 
 export interface NotificationPrefs {
-  emailAlerts: boolean;
-  meetingReminders: boolean;
-  automationAlerts: boolean;
-  focusModeMutes: boolean;
+  emailUpdates: boolean;
+  focusReminders: boolean;
+  automationUpdates: boolean;
 }

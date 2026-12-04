@@ -3,6 +3,7 @@ import type {
   User, Email, CalendarEvent, Automation, Task, ActivityLog, AppConnection,
   FocusSession, NotificationPrefs, Theme, Role, EmailCategory, AppId,
 } from '../types';
+import { matchesCondition, applyEmailAction } from '../lib/automationEngine';
 import { KEYS, loadJSON, saveJSON, clearAllAutoflowData, uid } from '../lib/storage';
 import {
   seedEmails, seedEvents, seedAutomations, seedTasks, seedActivity,
@@ -220,29 +221,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let triggeredCount = 0;
     const triggerCounts: Record<string, number> = {};
     let newTasks: Task[] = [];
-
-    setEmails((es) => es.map((email) => {
+    const updatedEmails = emails.map((email) => {
       let updated = { ...email };
       for (const auto of automations) {
         if (!auto.enabled) continue;
         const { condition, action } = auto;
-        let matches = false;
-        const val = condition.value.toLowerCase();
-        if (condition.type === 'senderContains') {
-          matches = updated.sender.toLowerCase().includes(val) || updated.senderEmail.toLowerCase().includes(val);
-        } else if (condition.type === 'subjectContains') {
-          matches = updated.subject.toLowerCase().includes(val);
-        } else if (condition.type === 'category') {
-          matches = updated.category.toLowerCase() === val;
-        } else if (condition.type === 'keywordContains') {
-          matches = updated.subject.toLowerCase().includes(val) || updated.body.toLowerCase().includes(val) || updated.preview.toLowerCase().includes(val);
-        }
-        if (matches) {
-          if (action.type === 'markImportant') updated.important = true;
-          else if (action.type === 'moveToCategory' && action.value) updated.category = action.value as EmailCategory;
-          else if (action.type === 'markSpam') { updated.spam = true; updated.category = 'Spam'; }
-          else if (action.type === 'archive') updated.archived = true;
-          else if (action.type === 'createTask') {
+        if (matchesCondition(updated, condition)) {
+          updated = applyEmailAction(updated, action);
+          if (action.type === 'createTask') {
             newTasks.push({
               id: uid('task'),
               title: action.value || `Follow up: ${updated.subject}`,
@@ -257,7 +243,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return updated;
-    }));
+    });
+
+    setEmails(updatedEmails);
 
     if (newTasks.length) setTasks((ts) => [...newTasks, ...ts]);
 
@@ -267,7 +255,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     addActivity(`Ran all automations — ${triggeredCount} action${triggeredCount === 1 ? '' : 's'} applied`, 'automation');
     return triggeredCount;
-  }, [automations, addActivity]);
+  }, [emails, automations, addActivity]);
 
   // Tasks
   const addTask = useCallback((t: Omit<Task, 'id' | 'createdAt'>) => {
@@ -304,7 +292,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemoData = useCallback(() => {
     clearAllAutoflowData();
-    window.location.href = '/';
+    setUser(null);
+    setTheme('light');
+    setConnections(seedConnections());
+    setEmails(seedEmails());
+    setEvents(seedEvents());
+    setAutomations(seedAutomations());
+    setTasks(seedTasks());
+    setActivity(seedActivity());
+    setFocusSessions([]);
+    setNotificationPrefs(seedNotificationPrefs());
+    saveJSON(KEYS.seeded, true);
   }, []);
 
   const value = useMemo<AppContextValue>(() => ({

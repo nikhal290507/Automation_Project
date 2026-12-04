@@ -1,202 +1,32 @@
-import { useState, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import {
-  Star, Archive, Trash2, ShieldAlert, X, ChevronDown, ArrowUpDown, Search,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Archive, ArrowLeft, Search, Star, Trash2 } from 'lucide-react';
+import type { Email } from '../types';
+import { Badge, Card, EmptyState, categoryTone } from '../components/Common';
 import { useApp } from '../store/AppContext';
-import { Card, Badge, categoryTone, EmptyState } from '../components/Common';
-import ConfirmDialog from '../components/ConfirmDialog';
-import type { Email, EmailCategory } from '../types';
 
-const categories: (EmailCategory | 'All')[] = ['All', 'Important', 'Work', 'College', 'Meetings', 'Promotions', 'Spam', 'Other'];
-type SortKey = 'newest' | 'oldest' | 'sender';
+type MailFilter = 'All mail' | 'Unread' | 'Important' | 'Archived' | 'Spam';
 
 export default function Inbox() {
-  const { emails, markImportant, markSpam, archiveEmail, deleteEmail, markRead, pushToast } = useApp();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get('q') || '');
-  const [category, setCategory] = useState<EmailCategory | 'All'>('All');
-  const [sort, setSort] = useState<SortKey>('newest');
-  const [showArchived, setShowArchived] = useState(false);
+  const { emails, markImportant, markRead, archiveEmail, deleteEmail } = useApp();
+  const [filter, setFilter] = useState<MailFilter>('All mail');
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Email | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Email | null>(null);
+  const list = useMemo(() => emails.filter((email) => {
+    const matchesFilter = filter === 'All mail' ? !email.archived && !email.spam : filter === 'Unread' ? !email.read && !email.archived && !email.spam : filter === 'Important' ? email.important && !email.archived : filter === 'Archived' ? email.archived : email.spam;
+    const search = `${email.sender} ${email.senderEmail} ${email.subject} ${email.preview}`.toLowerCase();
+    return matchesFilter && search.includes(query.trim().toLowerCase());
+  }).sort((a, b) => b.timestamp.localeCompare(a.timestamp)), [emails, filter, query]);
 
-  const filtered = useMemo(() => {
-    let list = emails.filter((e) => (showArchived ? e.archived : !e.archived));
-    if (category !== 'All') list = list.filter((e) => e.category === category);
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      list = list.filter((e) => e.subject.toLowerCase().includes(q) || e.sender.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q));
-    }
-    list = [...list].sort((a, b) => {
-      if (sort === 'newest') return b.timestamp.localeCompare(a.timestamp);
-      if (sort === 'oldest') return a.timestamp.localeCompare(b.timestamp);
-      return a.sender.localeCompare(b.sender);
-    });
-    return list;
-  }, [emails, category, query, sort, showArchived]);
+  function openEmail(email: Email) { setSelected(email); markRead(email.id); }
+  const currentEmail = selected ? emails.find((email) => email.id === selected.id) : null;
 
-  function openEmail(e: Email) {
-    setSelected(e);
-    if (!e.read) markRead(e.id);
-  }
-
-  function confirmDelete() {
-    if (pendingDelete) {
-      deleteEmail(pendingDelete.id);
-      pushToast('Email deleted', 'success');
-      if (selected?.id === pendingDelete.id) setSelected(null);
-      setPendingDelete(null);
-    }
-  }
-
-  return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Inbox</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{filtered.length} {showArchived ? 'archived' : 'active'} email{filtered.length === 1 ? '' : 's'}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowArchived((s) => !s)}
-            className={`text-xs font-medium px-3 py-2 rounded-lg border transition-colors ${
-              showArchived ? 'bg-brand-50 border-brand-300 text-brand-700 dark:bg-brand-500/10 dark:border-brand-500/30 dark:text-brand-300' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {showArchived ? 'Viewing Archived' : 'View Archived'}
-          </button>
-        </div>
-      </div>
-
-      <Card className="p-3">
-        <div className="flex flex-col md:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setSearchParams(e.target.value ? { q: e.target.value } : {}); }}
-              placeholder="Search by sender or subject..."
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 dark:focus:ring-brand-500/20 focus:border-brand-400"
-            />
-          </div>
-          <div className="relative">
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-              className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 focus:outline-none cursor-pointer"
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="sender">Sender A–Z</option>
-            </select>
-            <ArrowUpDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5 mt-3">
-          {categories.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCategory(c)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                category === c
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
+  return <div className="space-y-5">
+    <div><h2 className="text-2xl font-bold text-slate-900 dark:text-white">Inbox</h2><p className="mt-1 text-sm text-slate-500">A calmer place to work through your messages.</p></div>
+    <div className="grid gap-4 lg:grid-cols-[210px_1fr]">
+      <Card className="h-fit p-2"><nav aria-label="Inbox filters" className="space-y-1">{(['All mail', 'Unread', 'Important', 'Archived', 'Spam'] as const).map((item) => <button key={item} type="button" onClick={() => { setFilter(item); setSelected(null); }} className={`w-full rounded-lg px-3 py-2.5 text-left text-sm ${filter === item ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{item}<span className="float-right text-xs text-slate-400">{item === 'Unread' ? emails.filter((email) => !email.read && !email.archived && !email.spam).length : item === 'Important' ? emails.filter((email) => email.important).length : ''}</span></button>)}</nav></Card>
+      <Card className="min-h-[480px] overflow-hidden">
+        {currentEmail ? <div className="p-5"><button type="button" onClick={() => setSelected(null)} className="mb-5 flex items-center gap-2 text-sm text-slate-500 hover:text-brand-600"><ArrowLeft size={16} />Back to inbox</button><div className="flex flex-wrap items-start justify-between gap-4"><div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">{currentEmail.subject}</h3><p className="mt-2 text-sm text-slate-500">{currentEmail.sender} &lt;{currentEmail.senderEmail}&gt;</p><p className="mt-1 text-xs text-slate-400">{new Date(currentEmail.timestamp).toLocaleString()}</p></div><Badge tone={categoryTone(currentEmail.category)}>{currentEmail.category}</Badge></div><div className="my-5 flex gap-2 border-y border-slate-100 py-3 dark:border-slate-700"><button type="button" onClick={() => markImportant(currentEmail.id)} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-amber-500 dark:border-slate-700"><Star size={17} fill={currentEmail.important ? 'currentColor' : 'none'} /><span className="sr-only">Toggle important</span></button><button type="button" onClick={() => { archiveEmail(currentEmail.id, true); setSelected(null); }} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-brand-600 dark:border-slate-700" aria-label="Archive email"><Archive size={17} /></button><button type="button" onClick={() => { deleteEmail(currentEmail.id); setSelected(null); }} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600 dark:border-slate-700" aria-label="Delete email"><Trash2 size={17} /></button></div><p className="whitespace-pre-line text-sm leading-7 text-slate-700 dark:text-slate-200">{currentEmail.body}</p></div> : <><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-700"><p className="font-semibold text-slate-900 dark:text-white">{filter}</p><label className="relative w-full sm:w-64"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Search emails" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search emails..." className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white" /></label></div>{list.length ? <div className="divide-y divide-slate-100 dark:divide-slate-700">{list.map((email) => <div key={email.id} className={`flex cursor-pointer items-start gap-3 px-4 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${email.read ? '' : 'bg-brand-50/40 dark:bg-brand-500/5'}`} onClick={() => openEmail(email)} onKeyDown={(event) => { if (event.key === 'Enter') openEmail(email); }} role="button" tabIndex={0}><span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${email.read ? 'bg-transparent' : 'bg-brand-500'}`} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className={`truncate text-sm ${email.read ? 'font-medium' : 'font-semibold'} text-slate-800 dark:text-slate-100`}>{email.sender}</p><Badge tone={categoryTone(email.category)}>{email.category}</Badge><span className="ml-auto text-xs text-slate-400">{new Date(email.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div><p className="mt-1 truncate text-sm text-slate-700 dark:text-slate-200">{email.subject}</p><p className="mt-0.5 truncate text-xs text-slate-500">{email.preview}</p></div><Star className="mt-1 shrink-0 text-amber-400" size={16} fill={email.important ? 'currentColor' : 'none'} /></div>)}</div> : <EmptyState title="No messages found" description="Try another filter or search term." />}</>}
       </Card>
-
-      <Card>
-        {filtered.length === 0 ? (
-          <EmptyState title="No emails found" description="Try adjusting your filters or search terms." />
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-700">
-            {filtered.map((e) => (
-              <div
-                key={e.id}
-                onClick={() => openEmail(e)}
-                className="flex items-start gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/30 cursor-pointer transition-colors group"
-              >
-                <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-slate-300 shrink-0 mt-0.5">
-                  {e.sender.charAt(0)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className={`text-sm ${!e.read ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{e.sender}</p>
-                    <Badge tone={categoryTone(e.category)}>{e.category}</Badge>
-                    {!e.read && <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />}
-                  </div>
-                  <p className={`text-sm truncate mt-0.5 ${!e.read ? 'text-slate-800 dark:text-slate-100 font-medium' : 'text-slate-500 dark:text-slate-400'}`}>{e.subject}</p>
-                  <p className="text-xs text-slate-400 truncate mt-0.5">{e.preview}</p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={(ev) => { ev.stopPropagation(); markImportant(e.id); pushToast(e.important ? 'Removed from Important' : 'Marked as Important'); }} title="Mark important" className="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-600">
-                    <Star size={15} className={e.important ? 'text-amber-400 fill-amber-400' : 'text-slate-400'} />
-                  </button>
-                  <button onClick={(ev) => { ev.stopPropagation(); markSpam(e.id); pushToast(e.spam ? 'Unmarked as spam' : 'Marked as spam'); }} title="Mark spam" className="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-600">
-                    <ShieldAlert size={15} className={e.spam ? 'text-rose-500' : 'text-slate-400'} />
-                  </button>
-                  <button onClick={(ev) => { ev.stopPropagation(); archiveEmail(e.id); pushToast(e.archived ? 'Unarchived' : 'Archived'); }} title="Archive" className="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-600">
-                    <Archive size={15} className="text-slate-400" />
-                  </button>
-                  <button onClick={(ev) => { ev.stopPropagation(); setPendingDelete(e); }} title="Delete" className="p-1.5 rounded-md hover:bg-rose-100 dark:hover:bg-rose-500/10">
-                    <Trash2 size={15} className="text-slate-400 hover:text-rose-500" />
-                  </button>
-                </div>
-                <ChevronDown size={14} className="text-slate-300 -rotate-90 shrink-0 mt-2 hidden sm:block" />
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {selected && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in" onClick={() => setSelected(null)}>
-          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-popover" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between p-5 border-b border-slate-100 dark:border-slate-700">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge tone={categoryTone(selected.category)}>{selected.category}</Badge>
-                  {selected.important && <Badge tone="red">Important</Badge>}
-                </div>
-                <h3 className="font-semibold text-slate-900 dark:text-white mt-2">{selected.subject}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{selected.sender} &lt;{selected.senderEmail}&gt;</p>
-                <p className="text-xs text-slate-400 mt-0.5">{new Date(selected.timestamp).toLocaleString()}</p>
-              </div>
-              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="p-5 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
-              {selected.body}
-            </div>
-            <div className="flex flex-wrap gap-2 p-5 pt-0">
-              <button onClick={() => markImportant(selected.id)} className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5">
-                <Star size={13} className={selected.important ? 'text-amber-400 fill-amber-400' : ''} /> {selected.important ? 'Unmark Important' : 'Mark Important'}
-              </button>
-              <button onClick={() => archiveEmail(selected.id)} className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5">
-                <Archive size={13} /> {selected.archived ? 'Unarchive' : 'Archive'}
-              </button>
-              <button onClick={() => setPendingDelete(selected)} className="text-xs font-medium px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 inline-flex items-center gap-1.5">
-                <Trash2 size={13} /> Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={!!pendingDelete}
-        title="Delete this email?"
-        description={`"${pendingDelete?.subject}" will be permanently removed.`}
-        confirmLabel="Delete"
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
-      />
     </div>
-  );
+  </div>;
 }

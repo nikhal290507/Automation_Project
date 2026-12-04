@@ -54,3 +54,11 @@ export function categoryTone(category: string): 'slate' | 'brand' | 'green' | 'r
     default: return 'slate';
   }
 }
+
+export function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh]" role="status" aria-label="Loading page">
+      <Spinner size={28} />
+    </div>
+  );
+}
